@@ -5,6 +5,7 @@ Translate turns it into English -> Comprehend pulls key phrases -> Bedrock (Nova
 menu into clean JSON (prices, café type, hipster signals) -> we check the values by hand -> S3.
 """
 
+import io
 import json
 import math
 import os
@@ -17,6 +18,7 @@ import boto3
 import pandas as pd
 import streamlit as st
 from botocore.exceptions import BotoCoreError, ClientError
+from pypdf import PdfReader, PdfWriter
 
 # ---------------------------------------------------------------------------------------------
 # Settings
@@ -40,6 +42,9 @@ DISTRICTS = [
 # We use Nova Lite because menus are messy (two columns, sizes, "+0,50 Hafermilch") and
 # Micro is the smallest model; Lite is still very cheap. "eu." = EU cross-region inference profile.
 MODEL_ID = "eu.amazon.nova-lite-v1:0"
+
+# at most this many pages per café. Textract is paid per page, and the coffee and food pages are all we need
+MAX_PAGES = 10
 
 # estimated prices in USD, from the AWS pricing pages (eu-west-1 / EU), checked Dec 2026
 PRICES = {
@@ -206,26 +211,80 @@ def normalize_extracted(raw):
 # The pipeline: one menu -> structured data
 # ---------------------------------------------------------------------------------------------
 
-def analyze_menu(file_bytes, file_name, cafe_name, district, bucket):
-    """Run the whole AWS pipeline for one menu and return everything we found."""
+def menu_pages(files):
+    """Turn the uploaded files into a list of single pages: (bytes, extension, label).
+
+    A screenshot is one page. A PDF gets split into its pages with pypdf, because Textract's quick
+    (synchronous) call only reads 1-page PDFs. The alternative, Textract's async job for multi-page PDFs,
+    needs the file in S3 and a loop that waits for the job, which is a lot more code for the same text.
+    """
+    pages = []
+    for name, data in files:
+        extension = name.rsplit(".", 1)[-1].lower()  # "png", "jpg", "jpeg" or "pdf"
+        if extension == "pdf":
+            reader = PdfReader(io.BytesIO(data))  # read the PDF from memory
+            for i, page in enumerate(reader.pages, start=1):
+                writer = PdfWriter()  # a new PDF with just this one page
+                writer.add_page(page)
+                buffer = io.BytesIO()
+                writer.write(buffer)
+                pages.append((buffer.getvalue(), "pdf", f"{name} p.{i}"))
+        else:
+            pages.append((data, extension, name))
+    return pages
+
+
+def chunks(text, max_bytes):
+    """Split a long text into pieces of at most max_bytes, at line breaks, so no line is cut in half."""
+    pieces, current = [], ""
+    for line in text.split("\n"):
+        if current and len((current + "\n" + line).encode("utf-8")) > max_bytes:  # this line wouldn't fit anymore
+            pieces.append(current)
+            current = line
+        else:
+            current = f"{current}\n{line}" if current else line
+    if current:
+        pieces.append(cut_bytes(current, max_bytes))  # cut_bytes only matters if one single line is huge
+    return pieces
+
+
+def analyze_menu(files, cafe_name, district, bucket):
+    """Run the whole AWS pipeline for one café (one or more menu pages) and return everything we found.
+
+    files is a list of (file name, bytes): screenshots and/or PDFs, all from the same café.
+    """
+    pages = menu_pages(files)
+    if len(pages) > MAX_PAGES:  # protects the budget: Textract is the most expensive step, per page
+        raise ValueError(f"That's {len(pages)} pages. Upload at most {MAX_PAGES} (the drinks and food pages are enough).")
+
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    extension = file_name.rsplit(".", 1)[-1].lower()  # "png", "jpg" or "pdf"
-    raw_key = f"raw/menus/{district_number(district)}_{slugify(cafe_name)}_{stamp}.{extension}"
+    base = f"raw/menus/{district_number(district)}_{slugify(cafe_name)}_{stamp}"
+    raw_keys, page_texts, empty_pages = [], [], []
 
-    # 1. S3: keep the original menu, so we can always go back to it (the "raw" layer of our data lake)
-    call_aws("s3", "put_object", PRICES["s3_put"], Bucket=bucket, Key=raw_key, Body=file_bytes)
+    for n, (data, extension, label) in enumerate(pages, start=1):
+        # 1. S3: keep every original page, so we can always go back to it (the "raw" layer of our data lake)
+        raw_key = f"{base}_p{n}.{extension}"
+        call_aws("s3", "put_object", PRICES["s3_put"], Bucket=bucket, Key=raw_key, Body=data)
+        raw_keys.append(raw_key)
 
-    # 2. Textract: read the text. We send the bytes directly (works for photos and 1-page PDFs up to 10 MB).
-    #    We use Textract instead of letting Nova Lite read the image, so the OCR step is separate and
-    #    we can see exactly what text the model got.
-    textract = call_aws("textract", "detect_document_text", PRICES["textract_page"], Document={"Bytes": file_bytes})
-    lines = [b["Text"] for b in textract["Blocks"] if b["BlockType"] == "LINE"]  # one entry per line of the menu
-    menu_text = "\n".join(lines)
+        # 2. Textract: read the text of this page. We send the bytes directly (max 10 MB per page).
+        #    We use Textract instead of letting Nova Lite read the image, so the OCR step is separate and
+        #    we can see exactly what text the model got.
+        textract = call_aws("textract", "detect_document_text", PRICES["textract_page"], Document={"Bytes": data})
+        lines = [b["Text"] for b in textract["Blocks"] if b["BlockType"] == "LINE"]  # one entry per line of the menu
+        if lines:
+            page_texts.append(f"--- page {n} ---\n" + "\n".join(lines))  # page markers help Bedrock and us
+        else:
+            empty_pages.append(label)  # e.g. a blank page, or a page that's only a photo
+
+    menu_text = "\n".join(page_texts)  # all pages of the café as one text
     if not menu_text.strip():
-        raise ValueError("Textract found no text on this image. Try a sharper photo or a screenshot.")
+        raise ValueError(f"Textract found no text on: {', '.join(empty_pages)}. "
+                         "Is the page blank? Try a sharper screenshot.")
 
     # 3. Comprehend: which language is the menu in? An English-only menu in Vienna is a hipster signal.
-    #    We cut the text to 4,900 bytes, because some Comprehend operations only take 5,000 bytes.
+    #    We only send the first 4,900 bytes, because some Comprehend operations take at most 5,000 bytes,
+    #    and the first page is enough to tell the language.
     lang_text = cut_bytes(menu_text, 4900)
     lang = call_aws("comprehend", "detect_dominant_language", comprehend_cost(lang_text), Text=lang_text)
     top_language = lang["Languages"][0]  # the languages come sorted by score, so [0] is the most likely
@@ -233,19 +292,24 @@ def analyze_menu(file_bytes, file_name, cafe_name, district, bucket):
 
     # 4. Translate: German menu -> English, so the key phrases in step 5 are comparable across cafés.
     #    If the menu is already English we skip it, there is nothing to translate.
+    #    TranslateText takes at most 10,000 bytes per call, so a long menu goes in pieces of 9,000 bytes.
     if language != "en":
-        to_translate = cut_bytes(menu_text, 9000)  # TranslateText takes at most 10,000 bytes
-        translated = call_aws("translate", "translate_text", len(to_translate) * PRICES["translate_char"],
-                              Text=to_translate, SourceLanguageCode=language, TargetLanguageCode="en")
-        english_text = translated["TranslatedText"]
+        translated_pieces = []
+        for piece in chunks(menu_text, 9000):
+            translated = call_aws("translate", "translate_text", len(piece) * PRICES["translate_char"],
+                                  Text=piece, SourceLanguageCode=language, TargetLanguageCode="en")
+            translated_pieces.append(translated["TranslatedText"])
+        english_text = "\n".join(translated_pieces)
     else:
         english_text = menu_text
 
-    # 5. Comprehend: key phrases of the English menu ("oat milk", "single origin", "apple strudel"...)
-    phrase_text = cut_bytes(english_text, 4900)
-    phrases = call_aws("comprehend", "detect_key_phrases", comprehend_cost(phrase_text),
-                       Text=phrase_text, LanguageCode="en")
-    key_phrases = sorted({p["Text"].lower() for p in phrases["KeyPhrases"]})  # set() removes duplicates
+    # 5. Comprehend: key phrases of the English menu ("oat milk", "single origin", "apple strudel"...).
+    #    In pieces of 4,900 bytes, but at most 3 pieces, which is plenty for a café menu and keeps the cost down.
+    key_phrases = set()  # a set, so the same phrase on two pages only counts once
+    for piece in chunks(english_text, 4900)[:3]:
+        phrases = call_aws("comprehend", "detect_key_phrases", comprehend_cost(piece), Text=piece, LanguageCode="en")
+        key_phrases |= {p["Text"].lower() for p in phrases["KeyPhrases"]}
+    key_phrases = sorted(key_phrases)
 
     # 6. Bedrock: turn the messy menu into clean JSON. temperature=0, because we want the same answer
     #    every time, not creativity. We send the original (German) text, so prices stay next to the right drink.
@@ -265,8 +329,10 @@ def analyze_menu(file_bytes, file_name, cafe_name, district, bucket):
     return {
         "cafe_name": cafe_name,
         "district": district,
-        "source_file": file_name,
-        "s3_raw_key": raw_key,
+        "source_files": [name for name, _ in files],
+        "pages": len(pages),
+        "empty_pages": empty_pages,
+        "s3_raw_keys": raw_keys,
         "menu_language": language,
         "language_score": round(top_language["Score"], 3),
         "menu_text": menu_text,
@@ -323,14 +389,17 @@ def add_cafe_tab(bucket):
     col1, col2 = st.columns(2)
     cafe_name = col1.text_input("Café name", placeholder="e.g. Café Sperl")
     district = col2.selectbox("District", DISTRICTS)
-    uploaded = st.file_uploader("Menu", type=["png", "jpg", "jpeg", "pdf"])
+    # several files at once: all screenshots (and/or PDFs) of ONE café. They are read as one menu.
+    uploaded = st.file_uploader("Menu pages (all screenshots of this café at once, or a PDF)",
+                                type=["png", "jpg", "jpeg", "pdf"], accept_multiple_files=True)
 
     if st.button("🔍 Analyze menu", type="primary", disabled=not (uploaded and cafe_name.strip())):
         try:
-            with st.spinner("Textract → Comprehend → Translate → Comprehend → Bedrock ..."):
-                st.session_state.current = analyze_menu(uploaded.getvalue(), uploaded.name,
-                                                        cafe_name.strip(), district, bucket)
-                st.session_state.current_image = uploaded.getvalue() if not uploaded.name.lower().endswith(".pdf") else None
+            with st.spinner(f"{len(uploaded)} file(s): Textract → Comprehend → Translate → Comprehend → Bedrock ..."):
+                files = [(f.name, f.getvalue()) for f in uploaded]
+                st.session_state.current = analyze_menu(files, cafe_name.strip(), district, bucket)
+                # keep the images (not the PDFs) to show them next to the table while we check the values
+                st.session_state.current_images = [data for name, data in files if not name.lower().endswith(".pdf")]
         except (ClientError, BotoCoreError) as e:
             show_aws_error(e, "analyze the menu")
         except (ValueError, json.JSONDecodeError) as e:  # empty OCR, or the model's answer was not JSON
@@ -342,13 +411,15 @@ def add_cafe_tab(bucket):
 
     st.divider()
     st.subheader(f"{result['cafe_name']} ({result['district']})")
-    st.caption(f"Menu language: **{result['menu_language']}** (score {result['language_score']}) · "
-               f"model: {result['model_id']}")
+    st.caption(f"{result['pages']} page(s) · menu language: **{result['menu_language']}** "
+               f"(score {result['language_score']}) · model: {result['model_id']}")
+    if result["empty_pages"]:  # e.g. a blank PDF page; the other pages were still read
+        st.warning(f"No text found on: {', '.join(result['empty_pages'])}. The other pages were used.")
 
     left, right = st.columns([1, 2])
     with left:
-        if st.session_state.get("current_image"):
-            st.image(st.session_state.current_image, caption="The menu you uploaded")
+        for i, image in enumerate(st.session_state.get("current_images") or [], start=1):
+            st.image(image, caption=f"Page {i}")  # all screenshots, so we can check the table against them
         with st.expander("Text that Textract read"):
             st.text(result["menu_text"])
         with st.expander("English translation (Translate)"):
@@ -363,7 +434,7 @@ def add_cafe_tab(bucket):
         df[PRICE_FIELDS] = df[PRICE_FIELDS].astype(float)  # empty prices become NaN, so the cells stay number cells
         edited = st.data_editor(
             df, hide_index=True, num_rows="fixed",
-            key=f"editor_{result['s3_raw_key']}",  # a new key per menu, so old edits don't carry over
+            key=f"editor_{result['s3_raw_keys'][0]}",  # a new key per menu, so old edits don't carry over
             column_config={
                 "cafe_type": st.column_config.SelectboxColumn("cafe_type", options=CAFE_TYPES, required=True),
                 **{f: st.column_config.NumberColumn(f, format="€%.2f", min_value=0.0) for f in PRICE_FIELDS},
@@ -376,7 +447,7 @@ def add_cafe_tab(bucket):
                 save_log_to_s3(bucket)  # keep the log in S3 too, for the Costs section
                 st.success(f"Saved to s3://{bucket}/{key}")
                 st.session_state.current = None  # clear the form for the next café
-                st.session_state.current_image = None
+                st.session_state.current_images = None
             except (ClientError, BotoCoreError) as e:
                 show_aws_error(e, "save the café")
 
