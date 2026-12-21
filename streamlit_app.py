@@ -1,7 +1,7 @@
 """The Flat White Index: what café menus say about gentrification in Vienna.
 
 Upload a menu photo of a café -> Textract reads it -> Comprehend detects the language ->
-Translate turns it into English -> Comprehend pulls key phrases -> Bedrock (Nova Lite) turns the
+Comprehend pulls key phrases -> Translate turns them into English -> Bedrock (Nova Lite) turns the
 menu into clean JSON (prices, café type, hipster signals) -> we check the values by hand -> S3.
 """
 
@@ -42,6 +42,9 @@ DISTRICTS = [
 # We use Nova Lite because menus are messy (two columns, sizes, "+0,50 Hafermilch") and
 # Micro is the smallest model; Lite is still very cheap. "eu." = EU cross-region inference profile.
 MODEL_ID = "eu.amazon.nova-lite-v1:0"
+
+# languages that Comprehend's key phrase detection supports (from the Comprehend docs)
+COMPREHEND_LANGUAGES = {"en", "es", "fr", "de", "it", "pt", "ar", "hi", "ja", "ko", "zh", "zh-TW"}
 
 # at most this many pages per café. Textract is paid per page, and the coffee and food pages are all we need
 MAX_PAGES = 10
@@ -290,26 +293,29 @@ def analyze_menu(files, cafe_name, district, bucket):
     top_language = lang["Languages"][0]  # the languages come sorted by score, so [0] is the most likely
     language = top_language["LanguageCode"]  # e.g. "de" or "en"
 
-    # 4. Translate: German menu -> English, so the key phrases in step 5 are comparable across cafés.
-    #    If the menu is already English we skip it, there is nothing to translate.
-    #    TranslateText takes at most 10,000 bytes per call, so a long menu goes in pieces of 9,000 bytes.
-    if language != "en":
-        translated_pieces = []
-        for piece in chunks(menu_text, 9000):
-            translated = call_aws("translate", "translate_text", len(piece) * PRICES["translate_char"],
-                                  Text=piece, SourceLanguageCode=language, TargetLanguageCode="en")
-            translated_pieces.append(translated["TranslatedText"])
-        english_text = "\n".join(translated_pieces)
-    else:
-        english_text = menu_text
-
-    # 5. Comprehend: key phrases of the English menu ("oat milk", "single origin", "apple strudel"...).
-    #    In pieces of 4,900 bytes, but at most 3 pieces, which is plenty for a café menu and keeps the cost down.
+    # 4. Comprehend: key phrases in the menu's OWN language ("Hafermilch", "Apfelstrudel", "single origin"...).
+    #    Comprehend reads German directly, so we don't translate the whole menu first. We did that at first,
+    #    but Translate costs $15 per 1M characters, and a 4-page menu cost ~$0.10 per café, which is
+    #    ~$3 for 28 cafés (our whole group budget is $5). Languages Comprehend can't do fall back to English.
+    #    At most 2 pieces of 4,900 bytes: the drinks and food pages are at the start, and it keeps the cost down.
+    phrase_language = language if language in COMPREHEND_LANGUAGES else "en"
     key_phrases = set()  # a set, so the same phrase on two pages only counts once
-    for piece in chunks(english_text, 4900)[:3]:
-        phrases = call_aws("comprehend", "detect_key_phrases", comprehend_cost(piece), Text=piece, LanguageCode="en")
+    for piece in chunks(menu_text, 4900)[:2]:
+        phrases = call_aws("comprehend", "detect_key_phrases", comprehend_cost(piece),
+                           Text=piece, LanguageCode=phrase_language)
         key_phrases |= {p["Text"].lower() for p in phrases["KeyPhrases"]}
-    key_phrases = sorted(key_phrases)
+    key_phrases = sorted(key_phrases)[:150]  # 150 phrases is plenty, and it caps the Translate cost below
+
+    # 5. Translate: only the short list of key phrases -> English (a few hundred characters instead of the
+    #    whole menu), so the phrases are comparable across cafés in the notebook. English menus skip this step.
+    if language != "en" and key_phrases:
+        phrase_list = cut_bytes("\n".join(key_phrases), 9000)  # one phrase per line; TranslateText takes 10,000 bytes
+        translated = call_aws("translate", "translate_text", len(phrase_list) * PRICES["translate_char"],
+                              Text=phrase_list, SourceLanguageCode=language, TargetLanguageCode="en")
+        key_phrases_en = sorted({p.strip().lower() for p in translated["TranslatedText"].split("\n") if p.strip()})
+    else:
+        key_phrases_en = key_phrases
+    english_text = "\n".join(key_phrases_en)  # shown in the app, so we can see what Translate made of it
 
     # 6. Bedrock: turn the messy menu into clean JSON. temperature=0, because we want the same answer
     #    every time, not creativity. We send the original (German) text, so prices stay next to the right drink.
@@ -337,7 +343,8 @@ def analyze_menu(files, cafe_name, district, bucket):
         "language_score": round(top_language["Score"], 3),
         "menu_text": menu_text,
         "english_text": english_text,
-        "key_phrases": key_phrases,
+        "key_phrases": key_phrases_en,  # in English, so the notebook can compare cafés
+        "key_phrases_original": key_phrases,  # in the menu's own language
         "model_id": MODEL_ID,
         "extracted": extracted,  # what Bedrock said, never changed afterwards
     }
@@ -395,7 +402,7 @@ def add_cafe_tab(bucket):
 
     if st.button("🔍 Analyze menu", type="primary", disabled=not (uploaded and cafe_name.strip())):
         try:
-            with st.spinner(f"{len(uploaded)} file(s): Textract → Comprehend → Translate → Comprehend → Bedrock ..."):
+            with st.spinner(f"{len(uploaded)} file(s): Textract → Comprehend → Comprehend → Translate → Bedrock ..."):
                 files = [(f.name, f.getvalue()) for f in uploaded]
                 st.session_state.current = analyze_menu(files, cafe_name.strip(), district, bucket)
                 # keep the images (not the PDFs) to show them next to the table while we check the values
@@ -422,9 +429,9 @@ def add_cafe_tab(bucket):
             st.image(image, caption=f"Page {i}")  # all screenshots, so we can check the table against them
         with st.expander("Text that Textract read"):
             st.text(result["menu_text"])
-        with st.expander("English translation (Translate)"):
-            st.text(result["english_text"])
-        with st.expander(f"Key phrases (Comprehend): {len(result['key_phrases'])}"):
+        with st.expander(f"Key phrases (Comprehend): {len(result['key_phrases_original'])}"):
+            st.write(", ".join(result["key_phrases_original"]))
+        with st.expander("Key phrases in English (Translate)"):
             st.write(", ".join(result["key_phrases"]))
 
     with right:
