@@ -1,0 +1,23 @@
+[project]
+name = "flat-white-index"
+version = "0.1.0"
+description = "What café menus say about gentrification in Vienna (AWS + Streamlit)"
+requires-python = ">=3.13"
+dependencies = [
+    "boto3",
+    "pandas",
+    "python-dotenv",
+    "streamlit",
+]
+
+# only needed for the analysis notebook, not for the app on Streamlit Cloud
+[dependency-groups]
+analysis = [
+    "ipykernel",
+    "jupyterlab",
+    "matplotlib",
+    "tabulate",
+]
+
+[tool.uv]
+package = false
