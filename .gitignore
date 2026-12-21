@@ -1,0 +1,11 @@
+# Secrets: never commit these
+.env
+.streamlit/secrets.toml
+
+# Python-generated files
+__pycache__/
+*.py[oc]
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv
