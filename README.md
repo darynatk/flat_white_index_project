@@ -15,7 +15,8 @@
 The app has two tabs: 
 - **Add a café**: upload one or more menu pages, the app runs them through five AWS services, we check the values and save them.
 - **Results**: all saved cafés with quick charts
-  - Additionally: the **under the hood** panel at the bottom lists every AWS call with service, operation, request ID, latency and estimated cost. A sidebar counts the calls per service and the session's total cost.
+
+- Additionally: the **under the hood** panel at the bottom lists every AWS call with service, operation, request ID, latency and estimated cost. A sidebar counts the calls per service and the session's total cost.
 
 ## Problem
 
@@ -121,7 +122,7 @@ The Innere Stadt and Alsergrund are the most traditional in our sample: only 1 o
 ### 5. The oat milk premium
 ![Oat milk premium](figures/05_oat_milk_premium.png)
 
-19 of our 28 cafés state an oat milk surcharge (including cafés where it is free), and the average is €0.39. The two districts at the top of the Flat White Index, Leopoldstadt and Rudolfsheim-Fünfhaus, charge the most (€0.60), while Döbling (€0.15), the Innere Stadt and Favoriten (€0.20 each) charge the least. So in our sample, hip districts do not treat oat milk as a free standard option. They charge a premium for it, and Alsergrund (€0.50) is the only exception to this pattern among the low-index districts.
+Contrary to our expectation, 19 of our 28 cafés state an oat milk surcharge (including cafés where it is free), and the average is €0.39. The two districts at the top of the Flat White Index, Leopoldstadt and Rudolfsheim-Fünfhaus, charge the most (€0.60), while Döbling (€0.15), the Innere Stadt and Favoriten (€0.20 each) charge the least. So in our sample, hip districts do not treat oat milk as a free standard option. They charge a premium for it, and Alsergrund (€0.50) is the only exception to this pattern among the low-index districts.
 
 ### 6. How accurate was Bedrock at reading menus?
 
