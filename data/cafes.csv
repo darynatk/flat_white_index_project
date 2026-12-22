@@ -1,0 +1,29 @@
+cafe_name,district,menu_language,cafe_type,espresso,cappuccino,melange,flat_white,latte,oat_milk_surcharge,has_oat_milk,has_avocado_toast,has_matcha,has_filter_coffee,has_traditional_items,ai_cafe_type,ai_espresso,ai_cappuccino,ai_melange,ai_flat_white,ai_latte,ai_oat_milk_surcharge,ai_has_oat_milk,ai_has_avocado_toast,ai_has_matcha,ai_has_filter_coffee,ai_has_traditional_items,district_no
+Café Central,1 Innere Stadt,de,traditional_kaffeehaus,4.6,6.8,6.8,,,,False,False,False,False,True,traditional_kaffeehaus,6.8,6.8,6.8,,,,False,False,False,False,True,1
+Café Das Hegel,1 Innere Stadt,de,traditional_kaffeehaus,3.4,4.9,4.9,,6.2,,False,False,False,False,True,traditional_kaffeehaus,3.4,4.9,4.9,,6.2,,False,False,False,False,True,1
+Die Cafetière,1 Innere Stadt,de,specialty,3.1,4.6,5.5,4.9,,0.4,True,False,False,True,False,specialty,3.1,4.6,5.5,4.9,,0.4,True,False,False,True,False,1
+Figlmüllers Café am Dom,1 Innere Stadt,de,traditional_kaffeehaus,3.9,6.5,6.5,7.1,7.1,0.0,True,False,True,False,True,traditional_kaffeehaus,3.9,6.5,6.5,7.1,7.1,0.0,True,False,True,False,True,1
+Balthasar Coffee Bar,2 Leopoldstadt,de,specialty,3.1,4.5,,5.5,5.0,,False,False,False,True,False,specialty,3.1,4.5,,5.5,5.0,,False,False,False,True,False,2
+BEANDEPENDENT,2 Leopoldstadt,de,specialty,3.0,4.0,4.2,4.7,4.6,0.2,True,False,False,True,False,specialty,3.0,4.0,4.2,4.7,4.6,0.2,True,False,False,True,False,2
+Kaffeeamt,2 Leopoldstadt,de,specialty,2.9,4.5,4.5,4.8,4.8,1.2,True,False,True,False,False,specialty,2.9,4.5,4.5,4.8,4.8,1.2,True,False,True,False,False,2
+Vogel Kaffee,2 Leopoldstadt,en,specialty,2.7,4.4,,4.5,4.9,0.4,True,True,True,False,False,specialty,2.7,4.4,,4.5,4.9,0.4,True,True,True,False,False,2
+burggasse24,7 Neubau,en,specialty,2.4,3.6,3.6,4.4,4.2,0.5,True,True,False,False,False,specialty,2.4,3.6,3.6,4.4,4.2,0.5,True,True,False,False,False,7
+Café Europa,7 Neubau,de,traditional_kaffeehaus,2.8,4.5,4.5,6.2,,,False,True,False,False,True,traditional_kaffeehaus,2.8,4.5,4.5,6.2,,,False,True,False,False,True,7
+Café Natural Winebar Espresso,7 Neubau,de,specialty,2.6,3.1,3.1,4.8,4.8,0.0,True,False,False,False,False,specialty,2.6,3.1,3.1,4.8,4.8,0.0,True,False,False,False,False,7
+kaffemik,7 Neubau,en,specialty,3.5,4.8,,5.1,5.3,,False,False,True,True,False,specialty,3.5,4.8,,5.1,5.3,,False,False,True,True,False,7
+Café Français,9 Alsergrund,de,other,3.3,,,5.8,,,False,False,False,False,False,other,3.3,,,5.8,,,False,False,False,False,False,9
+Café - Restaurant Weimar,9 Alsergrund,de,traditional_kaffeehaus,3.9,5.8,5.8,,6.2,0.6,True,False,False,False,True,traditional_kaffeehaus,3.9,5.8,5.8,,6.2,0.6,True,False,False,False,True,9
+Cafe Stein,9 Alsergrund,de,traditional_kaffeehaus,2.9,,4.2,5.2,4.9,0.4,True,False,False,False,True,traditional_kaffeehaus,2.9,,4.2,5.2,4.9,0.4,True,False,False,False,True,9
+Coffee and Beard,9 Alsergrund,en,specialty,3.0,4.3,,5.4,5.1,0.5,True,True,True,True,False,specialty,3.0,4.3,,5.4,5.1,0.5,True,True,True,True,False,9
+Cafe HAY,10 Favoriten,de,specialty,2.9,4.3,4.3,4.3,4.8,0.3,True,False,True,False,False,specialty,2.9,4.3,4.3,4.3,4.8,0.3,True,False,True,False,False,10
+Café Windstill,10 Favoriten,de,traditional_kaffeehaus,2.6,,3.7,,3.9,,False,False,False,False,True,traditional_kaffeehaus,2.6,,3.7,,3.9,,False,False,False,False,True,10
+caffehaus,10 Favoriten,de,traditional_kaffeehaus,3.1,4.5,4.5,,4.5,0.3,True,False,False,False,True,traditional_kaffeehaus,3.1,4.5,4.5,,4.5,0.3,True,False,False,False,True,10
+Kaffeesatz,10 Favoriten,de,specialty,3.0,4.3,4.3,5.2,4.8,0.0,True,False,True,True,False,specialty,3.0,,4.3,5.2,4.8,0.0,True,False,True,True,False,10
+Cafe Plauscherl,15 Rudolfsheim-Fünfhaus,de,traditional_kaffeehaus,2.8,5.2,4.3,4.9,5.2,0.6,True,True,True,False,True,traditional_kaffeehaus,2.8,5.2,4.3,4.9,5.2,0.6,True,True,True,False,True,15
+Cafe San Marco,15 Rudolfsheim-Fünfhaus,de,traditional_kaffeehaus,3.3,4.9,4.3,,,0.8,True,True,False,False,True,traditional_kaffeehaus,3.3,4.9,4.3,,,0.8,True,True,False,False,True,15
+COFFEEWERK | Specialty Coffee,15 Rudolfsheim-Fünfhaus,en,specialty,3.0,4.5,,4.9,4.9,1.0,True,True,True,True,False,specialty,3.0,4.5,,4.9,4.9,1.0,True,True,True,True,False,15
+GOTA Coffee experts,15 Rudolfsheim-Fünfhaus,en,specialty,3.5,5.1,,5.6,5.6,0.0,True,True,True,True,False,specialty,3.5,5.1,,5.6,5.6,0.0,True,True,True,True,False,15
+Café Friedl,19 Döbling,de,traditional_kaffeehaus,3.0,4.4,4.4,,,,False,False,False,False,True,traditional_kaffeehaus,3.0,4.4,4.4,,,,False,False,False,False,True,19
+Café Konditorei Oberdöbling,19 Döbling,de,traditional_kaffeehaus,3.3,5.0,4.4,,5.0,,False,False,True,False,True,traditional_kaffeehaus,3.3,5.0,4.4,,5.0,,False,False,True,False,True,19
+Caffè a Casa,19 Döbling,de,specialty,3.1,4.5,,5.3,4.7,0.0,True,False,True,True,False,specialty,3.1,4.5,,5.3,4.7,0.0,True,False,True,True,False,19
+Rai Café Specialty Coffee,19 Döbling,en,specialty,3.1,4.3,,5.3,4.9,0.3,True,False,True,False,False,specialty,3.1,4.3,,5.3,4.9,0.3,True,False,True,False,False,19
