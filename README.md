@@ -3,38 +3,48 @@
 
 ## Team
 
-| Member | Role | AWS services owned |
+| Member | Student ID | AWS services owned |
 |---|---|---|
-| Daryna Tkachenko | Data scientist: pipeline, extraction check, index, notebook | Textract, Bedrock (Nova Lite), S3 |
-| [TODO: Vlodko's full name] | Business analyst: research question, café selection, rent data, write-up | Comprehend, Translate |
+| Daryna Tkachenko | 2504685 | Textract, Bedrock (Nova Lite), S3 |
+| Vlodko Demkiv | 2607735 | Comprehend, Translate, S3 |
 
 ## App
 
-**https://flat-white-index-in-vienna.streamlit.app** (login required)
+**https://flat-white-index-in-vienna.streamlit.app** (login required; login details provided in the moodle submission)
 
-The app has two tabs. **📸 Add a café**: upload one or more menu pages, the app runs them through five AWS services, we check the values and save them. **📊 Results**: all saved cafés with quick charts. The **🔧 Under the hood** panel at the bottom lists every AWS call with service, operation, request ID, latency and estimated cost. A sidebar counts the calls per service and the session's total cost.
+The app has two tabs: 
+- **Add a café**: upload one or more menu pages, the app runs them through five AWS services, we check the values and save them.
+- **Results**: all saved cafés with quick charts
+  - Additionally: the **under the hood** panel at the bottom lists every AWS call with service, operation, request ID, latency and estimated cost. A sidebar counts the calls per service and the session's total cost.
 
 ## Problem
 
-When a neighbourhood gentrifies, the cafés change before the official statistics do. [Glaeser, Kim and Luca (2018)](https://www.nber.org/papers/w24952) combined Yelp and Census data for US ZIP codes and found that the local business landscape is a leading indicator of house prices: each new Starbucks in a ZIP code went with about 0.5% higher house prices. In Vienna the story would look like this: old-school places close, and third-wave coffee bars with flat whites, oat milk and avocado toast open.
+When a neighbourhood gentrifies, the cafes can give some interesting information before the official statistics do. [Glaeser, Kim and Luca (2018)](https://www.nber.org/papers/w24952) combined Yelp and Census data for US ZIP codes and found that the local business landscape is a leading indicator of house prices: each new Starbucks in a ZIP code went with about 0.5% higher house prices. We argue that in Vienna the story would look like this: old-school places close, and third-wave coffee bars with flat whites, oat milk and avocado toast open.
 
-**Our question: can café menus show which Vienna districts are gentrifying?** We build a "Flat White Index" per district from three things on the menu (coffee price, "hipster signals", share of specialty cafés) and compare it with rents. The most interesting districts are the ones whose cafés are hipper than their rent suggests: they might be next.
+**Our question, therefore, is: can cafe menus show which Vienna districts are gentrifying?** 
+
+We build a "Flat White Index" per district from three things on the menu (coffee price, "hipster signals", share of specialty cafés) and compare it with rents. The most interesting districts to us are the ones whose cafés are hipper than their rent suggests: they might be next.
 
 Sub-questions:
 - How much more does a cappuccino cost in some districts than in others?
 - Where do traditional Kaffeehäuser still dominate, and where have specialty cafés taken over?
-- What is the oat milk premium?
+- How much extra do cafés charge for oat milk instead of cow's milk?
+  - Oat milk is a typical "new Vienna" product, so we expect hip districts to offer it more often. And if their customers expect it as normal, those cafés might charge less extra for it, or nothing at all.
 
 ## Data
 
-- **Café menus:** 28 cafés, 4 in each of 7 districts (1, 2, 7, 9, 10, 15, 19), collected on 21 December 2026. This is a **purposive sample**: we picked notable cafés from current Vienna café guides (Falter, Falstaff, 1000things magazine), aiming for each district's well-known classic coffee house, its specialty cafés and its neighbourhood places. It is *not* a random sample. Because we deliberately included famous specialty cafés, the share of specialty cafés partly reflects our choices, so we read the index as "what each district's notable cafés look like", not as a census.
-  - When a café had no menu with prices online, we replaced it with another café from the same district.
-  - Some menus came from [speisekarte.de](https://www.speisekarte.de), whose pages were last updated in autumn 2025. Those prices may be up to a year old and may have risen since.
-  - The original menu pages are stored in our S3 bucket (`raw/menus/`), not in this repo, because they belong to the cafés.
+- **Café menus:** 28 cafés, 4 in each of 7 districts (1, 2, 7, 9, 10, 15, 19), collected on 21 December 2026. We used a **purposive (non-probability) sample**: cafés were selected from current Vienna café guides (Falter, Falstaff, 1000things magazine) to cover, in each district, its well-known traditional coffee house, its specialty cafés and its neighbourhood cafés. The original menu pages are stored in our S3 bucket (`raw/menus/`), not in this repo, because they belong to the cafés.
 - **Rents:** average asking rent per m² for old buildings (Altbau) by district, from the [immopreise.at price table (Der Standard, December 2025)](https://images.derstandard.at/upload/imagesanzeiger/immopreise/pdf/2025/12/Immobilienpreise%20Wohnungen%20Altbau%20Miete%20Wien%202025-12.pdf). Saved in [`data/district_rent.csv`](data/district_rent.csv).
 - **The cleaned café data** (one row per café, after our manual check) is in [`data/cafes.csv`](data/cafes.csv).
 
+#### Limitations of the data
+
+- Because the cafés were selected deliberately, the sample is not representative of all cafés in a district, and the results cannot be generalised to all of a district's cafés. In particular, the share of specialty cafés is partly determined by our sampling decisions and should be read with caution. The Flat White Index should therefore be read as a description of each district's *notable* cafés, not of every café in the district.
+- When a café had no menu with prices online, we replaced it with another café from the same district.
+- Some menus came from [speisekarte.de](https://www.speisekarte.de), whose pages were last updated in autumn 2025. Those prices may be up to a year old and may have risen since.
+
 Why these districts: they cover the range we expected, from the tourist centre (1) and a wealthy suburb (19) to an already hip district (7), districts often described as "up and coming" (2, 15), a university area (9) and a working-class district (10).
+
 
 ## Method
 
@@ -55,7 +65,7 @@ menu pages ──► S3 (raw) ──► Textract ──► Comprehend ──► 
 
 **Analysis** ([`analysis.ipynb`](analysis.ipynb)):
 - **Coffee price** per café = cappuccino, or melange if there is no cappuccino (traditional cafés often only list the melange).
-- **Hipster score** per café, 0–6: one point each for flat white, oat milk, avocado toast, matcha, filter coffee and an English menu. Equal weights on purpose: we have no data to say one signal matters more.
+- **Hipster score** per café, 0-6: one point each for flat white, oat milk, avocado toast, matcha, filter coffee and an English menu. Equal weights on purpose: we have no data to say one signal matters more.
 - **Flat White Index** per district = the average of three z-scores: median coffee price, mean hipster score and share of specialty cafés. 0 is an average district in our sample. We used equal weights instead of PCA, because PCA weights estimated from 7 districts would mostly fit noise.
 
 ## Results
@@ -73,7 +83,7 @@ menu pages ──► S3 (raw) ──► Textract ──► Comprehend ──► 
 | 10 Favoriten            |       4 |                  4.3  |                 2    |              0.5  |         14.19 |              -0.51 |
 | 9 Alsergrund            |       4 |                  4.3  |                 2.5  |              0.25 |         19.28 |              -0.66 |
 
-**Rudolfsheim-Fünfhaus (15th) tops the index** with the highest hipster score in the sample (4.5 of 6 signals per café on average), ahead of **Leopoldstadt (2nd)**, where all four cafés we picked are specialty cafés. **Alsergrund (9th) and Favoriten (10th) are at the bottom.** The big surprise is **Neubau (7th)**, Vienna's best-known hip district: it lands right in the middle (0.04) and has the cheapest median coffee in our sample (€4.05). One possible reason is that Neubau's cafés are already "settled" hip, with old bar-cafés next to the third-wave places, but with 4 cafés per district this could also be our selection.
+**Rudolfsheim-Fünfhaus (15th) tops the index** with the highest hipster score in the sample (4.5 of 6 signals per café on average), ahead of **Leopoldstadt (2nd)**, where all four cafés we picked are specialty cafés. **Alsergrund (9th) and Favoriten (10th) are at the bottom.** The biggest surprise, in our opinion, was **Neubau (7th)**, since it's Vienna's best-known hip district: it lands right in the middle (0.04) and has the cheapest median coffee in our sample (€4.05). We believe that one possible reason is that Neubau's cafés are already "settled" hip, with old bar-cafés next to the third-wave places, but with 4 cafés per district this could also be our selection.
 
 Leopoldstadt's share of specialty cafés (100%) is partly by design: we deliberately included Praterstraße's well-known specialty coffee bars.
 
@@ -99,7 +109,7 @@ The gap to the fitted line shows which districts' cafés are hipper or more trad
 ### 3. What a cappuccino costs
 ![Coffee price by district](figures/01_coffee_price_by_district.png)
 
-The median cappuccino/melange ranges from **€4.05 in Neubau to €5.70 in the Innere Stadt**, a gap of €1.65 per cup. Rudolfsheim-Fünfhaus is the second most expensive district (€5.00), even though it has the second-lowest rent of our seven districts.
+The median cappuccino/melange ranges from **€4.05 in Neubau to €5.70 in the Innere Stadt**. Rudolfsheim-Fünfhaus is the second most expensive district (€5.00), even though it has the second-lowest rent of our seven districts.
 
 ### 4. Kaffeehaus vs third wave
 ![Café types](figures/04_cafe_types.png)
