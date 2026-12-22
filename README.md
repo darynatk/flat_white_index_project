@@ -33,7 +33,7 @@ Sub-questions:
 
 ## Data
 
-- **Café menus:** 28 cafés, 4 in each of 7 districts (1, 2, 7, 9, 10, 15, 19), collected on 21 December 2026. We used a **purposive (non-probability) sample**: cafés were selected from current Vienna café guides (Falter, Falstaff, 1000things magazine) to cover, in each district, its well-known traditional coffee house, its specialty cafés and its neighbourhood cafés. The original menu pages are stored in our S3 bucket (`raw/menus/`), not in this repo, because they belong to the cafés.
+- **Café menus:** 28 cafés, 4 in each of 7 districts (1, 2, 7, 9, 10, 15, 19), collected on 21 December 2026. We used a **purposive (non-probability) sample**: cafés were selected from current Vienna café guides ([Falter](https://www.falter.at/lokalfuehrer), [Falstaff](https://www.falstaff.com), [1000things](https://www.1000thingsmagazine.com))to cover, in each district, its well-known traditional coffee house, its specialty cafés and its neighbourhood cafés. The original menu pages are stored in our S3 bucket (`raw/menus/`), not in this repo, because they belong to the cafés.
 - **Rents:** average asking rent per m² for old buildings (Altbau) by district, from the [immopreise.at price table (Der Standard, December 2025)](https://images.derstandard.at/upload/imagesanzeiger/immopreise/pdf/2025/12/Immobilienpreise%20Wohnungen%20Altbau%20Miete%20Wien%202025-12.pdf). Saved in [`data/district_rent.csv`](data/district_rent.csv).
 - **The cleaned café data** (one row per café, after our manual check) is in [`data/cafes.csv`](data/cafes.csv).
 
@@ -62,6 +62,8 @@ menu pages ──► S3 (raw) ──► Textract ──► Comprehend ──► 
 | 5 | **Translate** (`translate_text`) | Translates only the key phrase list to English, so cafés are comparable. At first we translated the whole menu, but at $15 per 1M characters that cost ~$0.10 per café, so we switched to translating only the phrases. |
 | 6 | **Bedrock**, Nova Lite (`converse`) | Turns the messy menu text into clean JSON: café type, prices of espresso / cappuccino / melange / flat white / latte, oat milk surcharge, and true/false for oat milk, avocado toast, matcha, filter coffee and traditional dishes. `temperature=0`. |
 | 7 | **Us** | We check every value against the menu in the app and fix mistakes before saving. Both versions are saved, which gives us Bedrock's accuracy for free. |
+
+All AWS calls go to **eu-west-1** (set with the AWS_DEFAULT_REGION secret); the only Bedrock model used is eu.amazon.nova-lite-v1:0.
 
 **Analysis** ([`analysis.ipynb`](analysis.ipynb)):
 - **Coffee price** per café = cappuccino, or melange if there is no cappuccino (traditional cafés often only list the melange).
