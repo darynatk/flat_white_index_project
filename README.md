@@ -119,7 +119,7 @@ The Innere Stadt and Alsergrund are the most traditional in our sample: only 1 o
 ### 5. The oat milk premium
 ![Oat milk premium](figures/05_oat_milk_premium.png)
 
-[TODO: 1–2 sentences from the chart: the average oat milk surcharge, which district charges the most, and how many cafés list it.]
+19 of our 28 cafés state an oat milk surcharge (including cafés where it is free), and the average is €0.39. The two districts at the top of the Flat White Index, Leopoldstadt and Rudolfsheim-Fünfhaus, charge the most (€0.60), while Döbling (€0.15), the Innere Stadt and Favoriten (€0.20 each) charge the least. So in our sample, hip districts do not treat oat milk as a free standard option. They charge a premium for it, and Alsergrund (€0.50) is the only exception to this pattern among the low-index districts.
 
 ### 6. How accurate was Bedrock at reading menus?
 
@@ -143,9 +143,13 @@ The Innere Stadt and Alsergrund are the most traditional in our sample: only 1 o
 
 ## Conclusion
 
-The Flat White Index does **not** simply follow rent (r = 0.12). That's the interesting part: café menus tell a different story than rents. **Rudolfsheim-Fünfhaus has the hippest café menus in our sample, ahead of the Innere Stadt, while its rent is €8.75/m² lower (€17.14 vs €25.89).** Together with Leopoldstadt, it has much hipper cafés than its rent would suggest. If cafés lead rents, as Glaeser, Kim and Luca found for the US, these two districts are the candidates to gentrify next. Meanwhile the Innere Stadt and Döbling are expensive but traditional, and Neubau, the "already hip" district, has become average. As a tool, Bedrock (Nova Lite) turned out reliable for this kind of extraction, with 99.4% of values correct on our menus.
+The Flat White Index barely follows rent (r = 0.12 across our 7 districts), so in our sample café menus and rents do not move together. Rudolfsheim-Fünfhaus has the highest index of all seven districts, even though its average rent is €8.75/m² lower than in the Innere Stadt (€17.14 vs €25.89). Leopoldstadt is the other district far above the regression line. **Glaeser, Kim and Luca (2018) found that new cafés appear before house prices rise in US cities; if the same holds in Vienna, these two districts are the most likely to become more expensive next**. The Innere Stadt and Döbling are the opposite case: high rents, traditional cafés. Neubau, usually seen as Vienna's hip district, comes out average and has the cheapest coffee in our sample (€4.05). The oat milk surcharge follows the index too: Leopoldstadt and Rudolfsheim-Fünfhaus charge the most (€0.60), Döbling the least (€0.15).
 
-**Limitations:** 4 cafés per district is a small sample, and we picked them by hand from café guides rather than at random. It is one snapshot in time, so it can't show a trend. Some menu prices come from 2025. With 7 districts the correlation describes our sample; it is not a statistical test, and nothing here is causal.
+On the method side, Nova Lite extracted 334 of 336 menu values correctly (99.4%), so it worked well for turning menus into data, at least for menus that were clean, typed text.
+
+**Limitations of the analysis:** with 4 cafés per district, one café can move a district's median price or hipster score a lot. We collected the menus once, so we can't say whether a district is changing, only how it looks now. With 7 districts, the correlation describes our sample and is not a significance test, and nothing in it shows that cafés cause rents to rise or the other way round.
+
+**How we would extend our project:** First, a bigger and random sample: OpenStreetMap lists every café in Vienna, so we could draw 10-15 cafés per district at random instead of picking them from guides, and cover all 23 districts. Second, repeat the collection every six months. The app already stores every menu with a date in S3, so a second round would show which districts are actually changing, and we could compare that with the rent tables immopreise.at publishes each month. That would let us test the real question, whether café menus change *before* rents do. Third, add more district data (average income, share of residents under 35, new business registrations) and use a regression instead of a single correlation. Finally, we would test the extraction on photos of printed menus taken in the cafés, since our 99.4% accuracy comes mostly from clean, typed menus.
 
 ## Costs
 
@@ -158,6 +162,6 @@ Estimated with the price table in the app (`PRICES` in [`streamlit_app.py`](stre
 | Translate | $15 per 1M characters; most of this is from the first version, which translated whole menus | 23 | $0.680 |
 | Bedrock (Nova Lite) | $0.078 / $0.312 per 1M input / output tokens | [TODO] | $[TODO] |
 | S3 | PUT / LIST / GET requests (storage is a few MB) | 125 | $0.0006 |
-| **Total** | | **318** | **$0.962** (budget: $5) |
+| **Total** | | **318** | **$0.962** |
 
 Translate was 71% of our total cost. Translating only the key phrases instead of whole menus was the most important cost decision of the project.
