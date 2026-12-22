@@ -158,10 +158,10 @@ Estimated with the price table in the app (`PRICES` in [`streamlit_app.py`](stre
 | Service | What we used | Calls | Estimated cost |
 |---|---|---|---|
 | Textract | 72 menu pages × $0.0015 per page | 72 | $0.108 |
-| Comprehend | language detection + key phrases, $0.0001 per 100 characters | [TODO] | $[TODO] |
+| Comprehend | language detection + key phrases, $0.0001 per 100 characters | 67 | $0.168 |
 | Translate | $15 per 1M characters; most of this is from the first version, which translated whole menus | 23 | $0.680 |
-| Bedrock (Nova Lite) | $0.078 / $0.312 per 1M input / output tokens | [TODO] | $[TODO] |
+| Bedrock (Nova Lite) | $0.078 / $0.312 per 1M input / output tokens | 31 | $0.005 |
 | S3 | PUT / LIST / GET requests (storage is a few MB) | 125 | $0.0006 |
 | **Total** | | **318** | **$0.962** |
 
-Translate was 71% of our total cost. Translating only the key phrases instead of whole menus was the most important cost decision of the project.
+Translate (71%) and Comprehend (18%) made up almost all of the cost, because both charge per character of text. Bedrock, which did the actual extraction, cost only half a cent for 31 calls. Translating only the key phrases instead of whole menus was the most important cost decision of the project.
